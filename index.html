@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>IoT LDR Monitor - Firebase</title>
+    
+    <!-- Google Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js untuk grafik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: #a0a0a0;
+            font-size: 0.9em;
+        }
+
+        .status-badge {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 8px 20px;
+            border-radius: 50px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .status-online {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+            border: 1px solid #4caf50;
+        }
+
+        .status-offline {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+            border: 1px solid #f44336;
+        }
+
+        /* Grid Layout */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* Card */
+        .card {
+            background: rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card-title {
+            font-size: 1.1em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #a0a0a0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title i {
+            color: #667eea;
+        }
+
+        /* Sensor Value Display */
+        .sensor-value {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .sensor-number {
+            font-size: 4em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .sensor-label {
+            font-size: 0.9em;
+            color: #a0a0a0;
+            margin-top: 10px;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            margin: 20px 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 15px;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            font-weight: 600;
+        }
+
+        /* Status Card */
+        .status-card {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .status-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .status-text {
+            font-size: 1.5em;
+            font-weight: 600;
+        }
+
+        .status-desc {
+            color: #a0a0a0;
+            margin-top: 10px;
+        }
+
+        /* Grafik Container */
+        .chart-container {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+        }
+
+        canvas {
+            max-height: 300px;
+        }
+
+        /* Info Table */
+        .info-table {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .info-label {
+            color: #a0a0a0;
+        }
+
+        .info-value {
+            font-weight: 600;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            margin-top: 30px;
+            color: #a0a0a0;
+            font-size: 0.8em;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sensor-number {
+                font-size: 2.5em;
+            }
+            
+            .status-text {
+                font-size: 1.2em;
+            }
+            
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Animasi blink untuk cahaya */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .status-terang {
+            animation: pulse 1s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-microchip"></i> IoT LDR Monitor</h1>
+            <p>Real-time monitoring cahaya menggunakan ESP32 & Firebase</p>
+            <div class="status-badge" id="connectionStatus">
+                <i class="fas fa-circle"></i> Menghubungkan...
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- Card: Nilai LDR -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-sun"></i>
+                    <span>Sensor Cahaya (LDR)</span>
+                </div>
+                <div class="sensor-value">
+                    <div class="sensor-number" id="ldrValue">--</div>
+                    <div class="sensor-label">Nilai ADC (0-4095)</div>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%">0%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Status Cahaya -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-lightbulb"></i>
+                    <span>Status Lingkungan</span>
+                </div>
+                <div class="status-card" id="statusCard">
+                    <div class="status-icon" id="statusIcon">🌙</div>
+                    <div class="status-text" id="statusText">--</div>
+                    <div class="status-desc" id="statusDesc">Menunggu data...</div>
+                </div>
+            </div>
+
+            <!-- Card: Informasi -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Informasi Data</span>
+                </div>
+                <div class="info-table">
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-hashtag"></i> Nomor Data</span>
+                        <span class="info-value" id="nomorData">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-percent"></i> Intensitas</span>
+                        <span class="info-value" id="intensitas">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-clock"></i> Update Terakhir</span>
+                        <span class="info-value" id="lastUpdate">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fas fa-database"></i> Status Database</span>
+                        <span class="info-value" id="dbStatus">Connected</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grafik -->
+        <div class="card">
+            <div class="card-title">
+                <i class="fas fa-chart-line"></i>
+                <span>Grafik Real-time (15 Data Terakhir)</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="ldrChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Made with <i class="fas fa-heart" style="color: #ff4757;"></i> for ESP32 + Firebase Project</p>
+            <p>Data real-time dari Firebase Realtime Database</p>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════════════
+        //  KONFIGURASI FIREBASE (GANTI DENGAN DATA ANDA!)
+        // ═══════════════════════════════════════════════════════════════
+       const firebaseConfig = {
+  apiKey: "AIzaSyCFah1VZ45CrW-aisiCAj4JuamtO4bDeW0",
+  authDomain: "iot-rekru.firebaseapp.com",
+  databaseURL: "https://iot-rekru-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "iot-rekru",
+  storageBucket: "iot-rekru.firebasestorage.app",
+  messagingSenderId: "594963140753",
+  appId: "1:594963140753:web:ace02b68d60b22bb5aaf30",
+  measurementId: "G-D9187YDGWB"
+};
+
+        // Inisialisasi Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const dbRef = database.ref('/sensor/ldr');
+
+        // Variabel untuk grafik
+        let chartData = [];
+        let ldrChart = null;
+
+        // Inisialisasi grafik
+        function initChart() {
+            const ctx = document.getElementById('ldrChart').getContext('2d');
+            ldrChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Nilai LDR (0-4095)',
+                        data: [],
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#764ba2',
+                        pointBorderColor: '#fff',
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#fff',
+                                font: { size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(0,0,0,0.8)',
+                            titleColor: '#fff',
+                            bodyColor: '#a0a0a0'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 4095,
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            title: {
+                                display: true,
+                                text: 'Nilai ADC',
+                                color: '#a0a0a0'
+                            }
+                        },
+                        x: {
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            title: {
+                                display: true,
+                                text: 'Data ke-',
+                                color: '#a0a0a0'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update grafik
+        function updateChart(nilai, nomor) {
+            if (!ldrChart) return;
+            
+            chartData.push({ nilai, nomor });
+            if (chartData.length > 15) chartData.shift();
+            
+            ldrChart.data.labels = chartData.map(d => d.nomor);
+            ldrChart.data.datasets[0].data = chartData.map(d => d.nilai);
+            ldrChart.update();
+        }
+
+        // Update UI berdasarkan data
+        function updateUI(data) {
+            if (!data) return;
+            
+            const nilaiLDR = data.nilaiLDR || 0;
+            const status = data.status || "TIDAK DIKETAHUI";
+            const nomorData = data.nomorData || 0;
+            const persen = data.persen || "0%";
+            
+            // Update nilai LDR
+            document.getElementById('ldrValue').innerHTML = nilaiLDR;
+            document.getElementById('intensitas').innerHTML = persen;
+            document.getElementById('nomorData').innerHTML = nomorData;
+            
+            // Update progress bar
+            const persenValue = (nilaiLDR / 4095) * 100;
+            const progressFill = document.getElementById('progressFill');
+            progressFill.style.width = persenValue + '%';
+            progressFill.innerHTML = Math.round(persenValue) + '%';
+            
+            // Update status berdasarkan nilai
+            const statusCard = document.getElementById('statusCard');
+            const statusIcon = document.getElementById('statusIcon');
+            const statusText = document.getElementById('statusText');
+            const statusDesc = document.getElementById('statusDesc');
+            
+            if (nilaiLDR > 3000) {
+                statusIcon.innerHTML = '☀️';
+                statusText.innerHTML = 'TERANG';
+                statusDesc.innerHTML = 'Cahaya sangat terang';
+                statusCard.style.background = 'rgba(255,193,7,0.2)';
+                statusText.style.color = '#ffc107';
+            } else if (nilaiLDR > 1500) {
+                statusIcon.innerHTML = '🌤️';
+                statusText.innerHTML = 'REDUP';
+                statusDesc.innerHTML = 'Cahaya sedang';
+                statusCard.style.background = 'rgba(33,150,243,0.2)';
+                statusText.style.color = '#2196f3';
+            } else {
+                statusIcon.innerHTML = '🌙';
+                statusText.innerHTML = 'GELAP';
+                statusDesc.innerHTML = 'Cahaya minim';
+                statusCard.style.background = 'rgba(96,125,139,0.2)';
+                statusText.style.color = '#607d8b';
+            }
+            
+            // Update timestamp
+            const now = new Date();
+            document.getElementById('lastUpdate').innerHTML = now.toLocaleTimeString('id-ID');
+            
+            // Update grafik
+            updateChart(nilaiLDR, nomorData);
+            
+            // Efek visual
+            if (nilaiLDR > 3000) {
+                document.getElementById('statusIcon').style.animation = 'pulse 1s ease-in-out infinite';
+            } else {
+                document.getElementById('statusIcon').style.animation = 'none';
+            }
+        }
+
+        // Listen ke Firebase Realtime Database
+        function startListening() {
+            const statusBadge = document.getElementById('connectionStatus');
+            statusBadge.innerHTML = '<i class="fas fa-circle"></i> Terhubung ke Firebase';
+            statusBadge.className = 'status-badge status-online';
+            
+            dbRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    updateUI(data);
+                    console.log('Data diterima:', data);
+                } else {
+                    console.log('Belum ada data di Firebase');
+                    document.getElementById('statusText').innerHTML = 'Menunggu Data';
+                }
+            }, (error) => {
+                console.error('Error:', error);
+                const statusBadge = document.getElementById('connectionStatus');
+                statusBadge.innerHTML = '<i class="fas fa-circle"></i> Gagal konek';
+                statusBadge.className = 'status-badge status-offline';
+            });
+        }
+
+        // Inisialisasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            startListening();
+            
+            // Tampilkan konfigurasi Firebase (untuk debugging)
+            console.log('Firebase URL:', firebaseConfig.databaseURL);
+        });
+    </script>
+</body>
+</html>
